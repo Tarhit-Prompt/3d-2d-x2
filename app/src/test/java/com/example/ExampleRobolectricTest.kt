@@ -338,9 +338,9 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `camera animation resolves deterministically from monotonic clock including loop pause`() {
+  fun `camera animation resolves deterministically from monotonic clock with seamless looping`() {
     val startNs = 1_000_000_000L
-    val anim = com.example.model.CameraAnimationState(
+    val orbitAnim = com.example.model.CameraAnimationState(
       isPlaying = true,
       loop = true,
       durationSec = 4.0f,
@@ -348,19 +348,38 @@ class ExampleRobolectricTest {
       startTimeNs = startNs
     )
 
-    val half = com.example.engine.CameraMath.resolveAnimationAt(anim, startNs + 2_000_000_000L)
+    val half = com.example.engine.CameraMath.resolveAnimationAt(orbitAnim, startNs + 2_000_000_000L)
     assertEquals(0.5f, half.progress, 1e-4f)
     assertEquals(0f, half.pauseRemainingSec, 1e-4f)
 
-    // Inside the 1.0s loop pause after 4.0s duration
-    val paused = com.example.engine.CameraMath.resolveAnimationAt(anim, startNs + 4_400_000_000L)
-    assertEquals(1.0f, paused.progress, 1e-4f)
-    assertEquals(0.6f, paused.pauseRemainingSec, 1e-4f)
+    // Seamless continuous loop wraps with zero pause after the 4.0s cycle
+    val wrapped = com.example.engine.CameraMath.resolveAnimationAt(orbitAnim, startNs + 4_400_000_000L)
+    assertEquals(0.1f, wrapped.progress, 1e-4f)
+    assertEquals(0f, wrapped.pauseRemainingSec, 1e-4f)
 
-    // Next cycle starts smoothly after 5.0s total cycle period
-    val nextCycle = com.example.engine.CameraMath.resolveAnimationAt(anim, startNs + 6_000_000_000L)
-    assertEquals(0.25f, nextCycle.progress, 1e-4f)
-    assertEquals(0f, nextCycle.pauseRemainingSec, 1e-4f)
+    val nextHalf = com.example.engine.CameraMath.resolveAnimationAt(orbitAnim, startNs + 6_000_000_000L)
+    assertEquals(0.5f, nextHalf.progress, 1e-4f)
+    assertEquals(0f, nextHalf.pauseRemainingSec, 1e-4f)
+
+    // Non-360 preset uses smooth raised-cosine wave (0 -> 1 -> 0) with zero pause
+    val bounceAnim = orbitAnim.copy(preset = com.example.model.CameraMovementPreset.ORBIT_LEFT)
+    val peak = com.example.engine.CameraMath.resolveAnimationAt(bounceAnim, startNs + 4_000_000_000L)
+    assertEquals(1.0f, peak.progress, 1e-4f)
+    assertEquals(0f, peak.pauseRemainingSec, 1e-4f)
+
+    val returnStart = com.example.engine.CameraMath.resolveAnimationAt(bounceAnim, startNs + 8_000_000_000L)
+    assertEquals(0.0f, returnStart.progress, 1e-4f)
+    assertEquals(0f, returnStart.pauseRemainingSec, 1e-4f)
+
+    // Non-looped animation clamps cleanly at 1.0f and respects speedMultiplier
+    val onceAnim = orbitAnim.copy(loop = false, speedMultiplier = 2.0f)
+    val midFast = com.example.engine.CameraMath.resolveAnimationAt(onceAnim, startNs + 1_000_000_000L)
+    assertEquals(0.5f, midFast.progress, 1e-4f)
+    assertEquals(0f, midFast.pauseRemainingSec, 1e-4f)
+
+    val doneFast = com.example.engine.CameraMath.resolveAnimationAt(onceAnim, startNs + 3_000_000_000L)
+    assertEquals(1.0f, doneFast.progress, 1e-4f)
+    assertEquals(0f, doneFast.pauseRemainingSec, 1e-4f)
   }
 
   @Test

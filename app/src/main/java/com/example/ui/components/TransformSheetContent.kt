@@ -12,9 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.FilterCenterFocus
 import androidx.compose.material.icons.rounded.Refresh
@@ -117,13 +117,13 @@ fun TransformSheetContent(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     QuickActionTile(
-                        icon = Icons.Rounded.ArrowBack,
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
                         label = "Left",
                         modifier = Modifier.weight(1f),
                         onClick = { onUpdateTransform(t.copy(position = t.position.copy(x = (t.position.x - nudge).coerceIn(-12f, 12f)))) }
                     )
                     QuickActionTile(
-                        icon = Icons.Rounded.ArrowForward,
+                        icon = Icons.AutoMirrored.Rounded.ArrowForward,
                         label = "Right",
                         modifier = Modifier.weight(1f),
                         onClick = { onUpdateTransform(t.copy(position = t.position.copy(x = (t.position.x + nudge).coerceIn(-12f, 12f)))) }

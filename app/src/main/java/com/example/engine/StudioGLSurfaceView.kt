@@ -23,7 +23,10 @@ import com.example.model.CameraControlTarget
 import com.example.model.StudioUiState
 import com.example.model.TransformTool
 import com.example.model.Vec3
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
@@ -358,7 +361,8 @@ class StudioGLSurfaceView(
 
         private val running = AtomicBoolean(true)
         private val paused = AtomicBoolean(false)
-        private val vsyncLock = Object()
+        private val vsyncLock = ReentrantLock()
+        private val vsyncCondition = vsyncLock.newCondition()
         private var vsyncPending = false
         private var vsyncTimestampNs = 0L
         private var choreographerActive = false
@@ -366,10 +370,10 @@ class StudioGLSurfaceView(
 
         private val frameCallback = object : Choreographer.FrameCallback {
             override fun doFrame(frameTimeNanos: Long) {
-                synchronized(vsyncLock) {
+                vsyncLock.withLock {
                     vsyncPending = true
                     vsyncTimestampNs = frameTimeNanos
-                    vsyncLock.notifyAll()
+                    vsyncCondition.signalAll()
                     if (running.get() && !paused.get()) {
                         Choreographer.getInstance().postFrameCallback(this)
                     } else {
@@ -381,7 +385,7 @@ class StudioGLSurfaceView(
 
         private fun ensureChoreographerScheduled() {
             mainHandler.post {
-                synchronized(vsyncLock) {
+                vsyncLock.withLock {
                     if (running.get() && !paused.get() && !choreographerActive) {
                         choreographerActive = true
                         Choreographer.getInstance().postFrameCallback(frameCallback)
@@ -392,7 +396,7 @@ class StudioGLSurfaceView(
 
         private fun stopChoreographer() {
             mainHandler.post {
-                synchronized(vsyncLock) {
+                vsyncLock.withLock {
                     choreographerActive = false
                     runCatching { Choreographer.getInstance().removeFrameCallback(frameCallback) }
                 }
@@ -406,7 +410,7 @@ class StudioGLSurfaceView(
 
         fun setPaused(shouldPause: Boolean) {
             paused.set(shouldPause)
-            synchronized(vsyncLock) { vsyncLock.notifyAll() }
+            vsyncLock.withLock { vsyncCondition.signalAll() }
             if (shouldPause) {
                 stopChoreographer()
             } else {
@@ -417,14 +421,14 @@ class StudioGLSurfaceView(
         fun shutdown() {
             running.set(false)
             stopChoreographer()
-            synchronized(vsyncLock) { vsyncLock.notifyAll() }
+            vsyncLock.withLock { vsyncCondition.signalAll() }
             runCatching { join(500) }
         }
 
         private fun awaitNextVsync(): Long {
-            synchronized(vsyncLock) {
+            vsyncLock.withLock {
                 if (!vsyncPending && running.get() && !paused.get()) {
-                    runCatching { vsyncLock.wait(34L) }
+                    runCatching { vsyncCondition.await(34L, TimeUnit.MILLISECONDS) }
                 }
                 val ts = if (vsyncPending) vsyncTimestampNs else System.nanoTime()
                 vsyncPending = false
@@ -472,9 +476,9 @@ class StudioGLSurfaceView(
 
                 while (running.get()) {
                     if (paused.get()) {
-                        synchronized(vsyncLock) {
+                        vsyncLock.withLock {
                             while (running.get() && paused.get()) {
-                                runCatching { vsyncLock.wait(250L) }
+                                runCatching { vsyncCondition.await(250L, TimeUnit.MILLISECONDS) }
                             }
                         }
                         val resetNs = System.nanoTime()
