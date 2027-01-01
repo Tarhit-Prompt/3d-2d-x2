@@ -1,0 +1,6 @@
+{
+  "name": "3D & 2D Studio",
+  "description": "High-performance dark-themed 3D & 2D spatial studio featuring OpenGL ES 3.0 rendering, 3D transform gizmos, cinematic camera presets, Blender-style lighting, and 2D/3D asset import.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
